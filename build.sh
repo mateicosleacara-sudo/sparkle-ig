@@ -365,7 +365,9 @@ inject_custom_icons() {
     echo -e '\033[1m\033[32mInjecting Sparkle app icons...\033[0m'
 
     # Icon Composer packages, spliced into Instagram's own Assets.car.
-    "$ROOT_DIR/tools/splice-glass-icons.sh" "$app_dir"
+    if ! "$ROOT_DIR/tools/splice-glass-icons.sh" "$app_dir"; then
+        echo -e '\033[1m\033[33mWarning: could not inject Sparkle app icons (Icon Composer too old?); continuing without them.\033[0m'
+    fi
 
     rm -f "$output_ipa"
     (
