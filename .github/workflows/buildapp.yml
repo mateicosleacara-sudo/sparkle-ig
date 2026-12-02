@@ -9,8 +9,8 @@ on:
     workflow_dispatch:
         inputs:
             decrypted_instagram_url:
-                description: "The direct URL to the decrypted Instagram IPA"
-                default: ""
+                description: "Direct URL to the decrypted Instagram IPA, or release:<tag> to use an asset from a (draft) release in this repo"
+                default: "release:ipa-source"
                 required: true
                 type: string
             upload_artifact:
@@ -97,13 +97,25 @@ jobs:
                 cd main
 
                 mkdir -p packages
-                wget "$Instagram_URL" --no-verbose -O packages/com.burbn.instagram.ipa
+                case "$Instagram_URL" in
+                  release:*)
+                    TAG="${Instagram_URL#release:}"
+                    ASSET_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .assets[] | select(.name | endswith(\".ipa\")) | .id" | head -n1)
+                    if [ -z "$ASSET_ID" ]; then echo "::error::No .ipa asset found in release $TAG"; exit 1; fi
+                    curl -fL --no-progress-meter -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+                      "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" -o packages/com.burbn.instagram.ipa
+                    ;;
+                  *)
+                    wget "$Instagram_URL" --no-verbose -O packages/com.burbn.instagram.ipa
+                    ;;
+                esac
 
                 ls -la packages
                 
               env:
                 THEOS: ${{ github.workspace }}/theos
                 Instagram_URL: ${{ inputs.decrypted_instagram_url }}
+                GH_TOKEN: ${{ github.token }}
 
             - name: Get Sparkle Version
               id: sparkle_version
